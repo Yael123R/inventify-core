@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StockMamá — Inventario</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- ===== PANTALLA LOGIN ===== -->
+    <div id="screen-login" class="screen active">
+      <div class="login-bg">
+        <div class="login-card">
+          <div class="login-logo">📦</div>
+          <h1 class="login-title">StockMamá</h1>
+          <p class="login-sub">Sistema de inventario</p>
+          <div class="role-selector">
+            <button
+              class="role-btn active"
+              data-role="trabajador"
+              onclick="selectRole('trabajador')"
+            >
+              <span class="role-icon">👤</span>
+              <span class="role-label">Trabajador</span>
+            </button>
+            <button
+              class="role-btn"
+              data-role="admin"
+              onclick="selectRole('admin')"
+            >
+              <span class="role-icon">👑</span>
+              <span class="role-label">Administradora</span>
+            </button>
+          </div>
+          <div id="pin-section" class="pin-section hidden">
+            <p class="pin-label">Ingresa tu PIN</p>
+            <div class="pin-inputs">
+              <input
+                class="pin-input"
+                type="password"
+                maxlength="1"
+                inputmode="numeric"
+              />
+              <input
+                class="pin-input"
+                type="password"
+                maxlength="1"
+                inputmode="numeric"
+              />
+              <input
+                class="pin-input"
+                type="password"
+                maxlength="1"
+                inputmode="numeric"
+              />
+              <input
+                class="pin-input"
+                type="password"
+                maxlength="1"
+                inputmode="numeric"
+              />
+            </div>
+            <p id="pin-error" class="pin-error hidden">PIN incorrecto</p>
+          </div>
+          <button class="btn-ingresar" onclick="handleLogin()">Ingresar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== APP PRINCIPAL ===== -->
+    <div id="screen-app" class="screen">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-logo">📦</span>
+          <span class="topbar-title">StockMamá</span>
+        </div>
+        <div class="topbar-right">
+          <span id="role-badge" class="role-badge"></span>
+          <button class="btn-logout" onclick="logout()">Salir</button>
+        </div>
+      </header>
+
+      <nav class="nav-tabs">
+        <button
+          class="nav-tab active"
+          data-tab="inventario"
+          onclick="switchTab('inventario')"
+        >
+          📋 Inventario
+        </button>
+        <button
+          class="nav-tab"
+          data-tab="movimientos"
+          onclick="switchTab('movimientos')"
+        >
+          🔄 Movimientos
+        </button>
+        <button
+          class="nav-tab admin-only hidden"
+          data-tab="reportes"
+          onclick="switchTab('reportes')"
+        >
+          📊 Reportes
+        </button>
+      </nav>
+
+      <main class="main-content">
+        <!-- ===== TAB: INVENTARIO ===== -->
+        <div id="tab-inventario" class="tab-content active">
+          <div class="toolbar">
+            <div class="search-wrap">
+              <span class="search-icon">🔍</span>
+              <input
+                type="text"
+                id="search-input"
+                class="search-input"
+                placeholder="Buscar por nombre, marca, modelo..."
+                oninput="renderInventario()"
+              />
+            </div>
+            <div class="toolbar-actions">
+              <select
+                id="filter-tipo"
+                class="filter-select"
+                onchange="onFiltroTipoChange()"
+              >
+                <option value="">Tipo</option>
+                <option value="pantalla">Pantalla</option>
+                <option value="carcasa">Carcasa</option>
+                <option value="protector">Protector</option>
+                <option value="accesorio">Accesorio</option>
+              </select>
+              <select
+                id="filter-marca"
+                class="filter-select"
+                onchange="onFiltroMarcaChange()"
+              >
+                <option value="">Marca</option>
+              </select>
+              <button class="btn-primary" onclick="abrirModalProducto()">
+                + Producto
+              </button>
+            </div>
+          </div>
+
+          <div id="filtros-activos" class="filtros-activos hidden"></div>
+          <div id="alertas-stock" class="alertas-stock hidden"></div>
+
+          <div class="table-wrap">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Importación</th>
+                  <th>Marca</th>
+                  <th>Modelo</th>
+                  <th>Tipo</th>
+                  <th>Detalle</th>
+                  <th>Stock</th>
+                  <th class="admin-only hidden">Costo</th>
+                  <th class="admin-only hidden">Ganancia</th>
+                  <th>P. Venta</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-body"></tbody>
+            </table>
+            <div id="empty-state" class="empty-state hidden">
+              <p>🗃️ No hay productos aún</p>
+              <small>Agrega tu primer producto con el botón "+"</small>
+            </div>
+          </div>
+
+          <!-- Paginación -->
+          <div id="paginacion" class="paginacion hidden">
+            <button class="pag-btn" id="pag-primera" onclick="irPagina(1)">
+              «
+            </button>
+            <button
+              class="pag-btn"
+              id="pag-anterior"
+              onclick="irPagina(paginaActual - 1)"
+            >
+              ‹
+            </button>
+            <div id="pag-numeros" class="pag-numeros"></div>
+            <button
+              class="pag-btn"
+              id="pag-siguiente"
+              onclick="irPagina(paginaActual + 1)"
+            >
+              ›
+            </button>
+            <button
+              class="pag-btn"
+              id="pag-ultima"
+              onclick="irPagina(totalPaginas)"
+            >
+              »
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== TAB: MOVIMIENTOS ===== -->
+        <div id="tab-movimientos" class="tab-content">
+          <div class="toolbar">
+            <h2 class="section-title">Movimientos del día</h2>
+            <div class="toolbar-actions">
+              <button
+                class="btn-entrada"
+                onclick="abrirModalMovimiento('entrada')"
+              >
+                📥 Entrada
+              </button>
+              <button
+                class="btn-salida"
+                onclick="abrirModalMovimiento('salida')"
+              >
+                📤 Salida / Venta
+              </button>
+            </div>
+          </div>
+
+          <div class="movimientos-resumen admin-only hidden">
+            <div class="resumen-card">
+              <span class="resumen-label">Entradas hoy</span>
+              <span id="resumen-entradas" class="resumen-valor entrada">0</span>
+            </div>
+            <div class="resumen-card">
+              <span class="resumen-label">Salidas hoy</span>
+              <span id="resumen-salidas" class="resumen-valor salida">0</span>
+            </div>
+            <div class="resumen-card">
+              <span class="resumen-label">Ingresos hoy</span>
+              <span id="resumen-ingresos" class="resumen-valor ingreso"
+                >S/ 0.00</span
+              >
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Hora</th>
+                  <th>Tipo</th>
+                  <th>Producto</th>
+                  <th>Cantidad</th>
+                  <th class="admin-only hidden">Precio</th>
+                  <th>Registrado por</th>
+                </tr>
+              </thead>
+              <tbody id="mov-body"></tbody>
+            </table>
+            <div id="mov-empty" class="empty-state hidden">
+              <p>📭 Sin movimientos hoy</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== TAB: REPORTES (solo admin) ===== -->
+        <div id="tab-reportes" class="tab-content">
+          <div class="toolbar">
+            <h2 class="section-title">Reportes</h2>
+            <button class="btn-primary" onclick="exportarExcel()">
+              📥 Exportar Excel
+            </button>
+          </div>
+
+          <div class="reportes-grid">
+            <div class="reporte-card">
+              <h3>📦 Total productos</h3>
+              <span id="rep-total" class="reporte-num">0</span>
+            </div>
+            <div class="reporte-card">
+              <h3>⚠️ Stock bajo</h3>
+              <span id="rep-bajo" class="reporte-num warn">0</span>
+            </div>
+            <div class="reporte-card">
+              <h3>💰 Valor inventario</h3>
+              <span id="rep-valor" class="reporte-num">S/ 0</span>
+            </div>
+            <div class="reporte-card">
+              <h3>📈 Ganancia potencial</h3>
+              <span id="rep-ganancia" class="reporte-num green">S/ 0</span>
+            </div>
+          </div>
+
+          <h3 class="section-title" style="margin-top: 1.5rem">
+            Productos con stock bajo (≤ 3 unidades)
+          </h3>
+          <div id="rep-bajo-lista" class="table-wrap">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th>Marca</th>
+                  <th>Modelo</th>
+                  <th>Tipo</th>
+                  <th>Stock</th>
+                  <th>P. Venta</th>
+                </tr>
+              </thead>
+              <tbody id="rep-bajo-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ===== MODAL PRODUCTO ===== -->
+    <div
+      id="modal-producto"
+      class="modal-overlay hidden"
+      onclick="cerrarModalSiOverlay(event, 'modal-producto')"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-prod-title">Nuevo Producto</h2>
+          <button class="modal-close" onclick="cerrarModal('modal-producto')">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="prod-id" />
+          <div class="form-grid">
+            <!-- Tipo + Stock -->
+            <div class="form-group">
+              <label>Tipo</label>
+              <select id="prod-tipo" onchange="onTipoChange()">
+                <option value="pantalla">Pantalla</option>
+                <option value="carcasa">Carcasa</option>
+                <option value="protector">Protector de Pantalla</option>
+                <option value="accesorio">Accesorio</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Stock inicial</label>
+              <input type="number" id="prod-stock" placeholder="0" min="0" />
+            </div>
+
+            <!-- Tipo de panel (solo pantalla) -->
+            <div
+              class="form-group form-group-full"
+              id="grupo-panel"
+              style="display: none"
+            >
+              <label
+                >Tipo de panel
+                <span style="color: var(--text3); font-weight: 400"
+                  >(opcional)</span
+                ></label
+              >
+              <input
+                type="text"
+                id="prod-panel"
+                placeholder="Ej: OLED, AMOLED, Incell... dejar vacío si es estándar"
+              />
+            </div>
+
+            <!-- Subtipo (protector y accesorio) -->
+            <div
+              class="form-group form-group-full"
+              id="grupo-subtipo"
+              style="display: none"
+            >
+              <label id="subtipo-label">Subtipo</label>
+              <select id="prod-subtipo" onchange="onSubtipoChange()"></select>
+            </div>
+
+            <!-- Marca -->
+            <div class="form-group" id="grupo-marca">
+              <label>Marca</label>
+              <input
+                type="text"
+                id="prod-marca"
+                placeholder="Samsung, iPhone..."
+              />
+            </div>
+
+            <!-- Modelo -->
+            <div class="form-group" id="grupo-modelo">
+              <label>Modelo</label>
+              <input
+                type="text"
+                id="prod-modelo"
+                placeholder="A55, 15 Pro Max..."
+              />
+            </div>
+
+            <!-- Nombre (accesorio) -->
+            <div
+              class="form-group form-group-full"
+              id="grupo-nombre"
+              style="display: none"
+            >
+              <label>Nombre del producto</label>
+              <input
+                type="text"
+                id="prod-nombre"
+                placeholder="Ej: Cable USB-C 1m, Audífonos Bluetooth..."
+              />
+            </div>
+
+            <!-- Color (carcasa) -->
+            <div
+              class="form-group form-group-full"
+              id="grupo-color"
+              style="display: none"
+            >
+              <label>Color</label>
+              <input
+                type="text"
+                id="prod-color"
+                placeholder="Negro, Transparente, Azul..."
+              />
+            </div>
+
+            <!-- Costo + Ganancia -->
+            <div class="form-group">
+              <label>Costo (S/)</label>
+              <input
+                type="number"
+                id="prod-costo"
+                placeholder="0.00"
+                min="0"
+                step="0.01"
+                oninput="calcularPrecio()"
+              />
+            </div>
+            <div class="form-group">
+              <label>Ganancia (S/)</label>
+              <input
+                type="number"
+                id="prod-ganancia"
+                placeholder="0.00"
+                min="0"
+                step="0.01"
+                oninput="calcularPrecio()"
+              />
+            </div>
+
+            <!-- Precio de venta -->
+            <div class="form-group form-group-full precio-calculado">
+              <label>Precio de venta</label>
+              <div id="precio-venta-display" class="precio-display">
+                S/ 0.00
+              </div>
+            </div>
+
+            <!-- ¿Importado? -->
+            <div class="form-group form-group-full">
+              <label class="check-label">
+                <input
+                  type="checkbox"
+                  id="prod-importado"
+                  onchange="onImportadoChange()"
+                />
+                ¿Este producto fue importado?
+              </label>
+            </div>
+
+            <!-- Nacionalización -->
+            <div
+              class="form-group form-group-full"
+              id="grupo-nac"
+              style="display: none"
+            >
+              <label>
+                Nacionalización (S/)
+                <span
+                  class="tooltip-icon"
+                  title="Costo adicional por importación: aduana, flete, trámites. Solo aplica a productos traídos del extranjero."
+                  >ⓘ</span
+                >
+              </label>
+              <input
+                type="number"
+                id="prod-nac"
+                placeholder="0.00"
+                min="0"
+                step="0.01"
+                oninput="calcularPrecio()"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" onclick="cerrarModal('modal-producto')">
+            Cancelar
+          </button>
+          <button class="btn-primary" onclick="guardarProducto()">
+            Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== MODAL MOVIMIENTO ===== -->
+    <div
+      id="modal-movimiento"
+      class="modal-overlay hidden"
+      onclick="cerrarModalSiOverlay(event, 'modal-movimiento')"
+    >
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-mov-title">Registrar Entrada</h2>
+          <button class="modal-close" onclick="cerrarModal('modal-movimiento')">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="mov-tipo" />
+          <div class="form-grid">
+            <div class="form-group form-group-full">
+              <label>Buscar producto</label>
+              <input
+                type="text"
+                id="mov-search"
+                placeholder="Escribe nombre, modelo, marca..."
+                oninput="filtrarProductosMovimiento()"
+              />
+              <div id="mov-dropdown" class="mov-dropdown hidden"></div>
+            </div>
+            <div
+              id="mov-producto-seleccionado"
+              class="producto-seleccionado hidden form-group-full"
+            >
+              <span id="mov-prod-nombre"></span>
+              <button
+                onclick="limpiarSeleccionMovimiento()"
+                class="btn-limpiar"
+              >
+                ✕
+              </button>
+            </div>
+            <div class="form-group">
+              <label>Cantidad</label>
+              <input type="number" id="mov-cantidad" placeholder="1" min="1" />
+            </div>
+            <div class="form-group">
+              <label>Nota (opcional)</label>
+              <input
+                type="text"
+                id="mov-nota"
+                placeholder="Ej: lote de China"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" onclick="cerrarModal('modal-movimiento')">
+            Cancelar
+          </button>
+          <button class="btn-primary" onclick="guardarMovimiento()">
+            Registrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TOAST ===== -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
