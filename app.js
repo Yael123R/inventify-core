@@ -24,59 +24,6 @@ function generarEAN13() {
   return codigo + verificador;
 }
 
-function nombreEtiqueta(p) {
-  let nombre = "";
-  if (p.tipo === "pantalla")
-    nombre = `${p.marca} ${p.modelo}${p.panel ? ` (${p.panel})` : ""}`;
-  else if (p.tipo === "protector")
-    nombre = `${p.marca} ${p.modelo} — ${p.subtipo || ""}`;
-  else if (p.tipo === "carcasa")
-    nombre = `${p.marca} ${p.modelo}${p.color ? ` — ${p.color}` : ""}`;
-  else if (p.tipo === "accesorio") nombre = p.nombre || "";
-  return nombre.length > 22 ? nombre.substring(0, 22) + "..." : nombre;
-}
-
-function abrirModalImpresion(id) {
-  const producto = getProductos().find((p) => p.id === id);
-  if (!producto) return;
-  const cantidad = parseInt(prompt("¿Cuántas etiquetas deseas imprimir?", "1"));
-  if (!cantidad || cantidad < 1) return;
-  const win = window.open("", "_blank");
-  const nombre = nombreEtiqueta(producto);
-  const codigo = producto.ean13 || "";
-  let etiquetas = "";
-  for (let i = 0; i < cantidad; i++) {
-    etiquetas += `<div class="etiqueta">
-      <div class="etiqueta-nombre">${nombre}</div>
-      <svg class="barcode" id="barcode-${i}"></svg>
-      <div class="etiqueta-codigo">${codigo}</div>
-    </div>`;
-  }
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
-    <style>
-      * { margin:0; padding:0; box-sizing:border-box; }
-      body { font-family: Arial, sans-serif; }
-      .contenedor { display:flex; flex-wrap:wrap; gap:2mm; padding:4mm; }
-      .etiqueta { width:34mm; height:24mm; border:0.3mm solid #ccc; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1mm; overflow:hidden; page-break-inside:avoid; }
-      .etiqueta-nombre { font-size:6pt; font-weight:bold; text-align:center; margin-bottom:0.5mm; }
-      .barcode { width:30mm; height:11mm; }
-      .etiqueta-codigo { font-size:5pt; color:#333; margin-top:0.3mm; }
-      .etiqueta-precio { font-size:7pt; font-weight:bold; margin-top:0.5mm; }
-      @media print { body { margin:0; } }
-    </style></head><body>
-    <div class="contenedor">${etiquetas}</div>
-    <script>
-      window.onload = function() {
-        for (let i = 0; i < ${cantidad}; i++) {
-          JsBarcode("#barcode-" + i, "${codigo}", { format:"EAN13", width:1.2, height:35, displayValue:false, margin:0 });
-        }
-        setTimeout(() => window.print(), 500);
-      };
-    <\/script></body></html>`);
-  win.document.close();
-}
-
 const SUBTIPOS = {
   protector: ["Mica", "Vidrio", "Vidrio Curvo", "Hydrogel"],
   accesorio: [
@@ -89,6 +36,222 @@ const SUBTIPOS = {
     "Otro",
   ],
 };
+
+// ============================
+// CSS BASE COMPARTIDO PARA ETIQUETAS
+// ============================
+function etiquetaCSS() {
+  return `
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: #fff; }
+    .contenedor {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3mm;
+      padding: 5mm;
+    }
+    .etiqueta {
+      width: 50mm;
+      height: 30mm;
+      border: 0.3mm solid #ccc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5mm 2mm;
+      overflow: hidden;
+      page-break-inside: avoid;
+      gap: 0.3mm;
+      text-align: center;
+    }
+    .linea {
+      width: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .empresa {
+      font-size: 7pt;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    .tipo {
+      font-size: 6pt;
+      font-weight: bold;
+      color: #333;
+    }
+    .qty {
+      font-size: 5.5pt;
+      color: #555;
+    }
+    .producto {
+      font-size: 6pt;
+      font-weight: bold;
+      color: #111;
+      margin-top: 0.5mm;
+    }
+    .barcode-wrap {
+      width: 100%;
+      margin-top: 0.5mm;
+      display: flex;
+      justify-content: center;
+    }
+    .barcode {
+      width: 46mm;
+      height: 8mm;
+      display: block;
+    }
+    .codigo {
+      font-size: 5pt;
+      color: #444;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      margin-top: 0.2mm;
+    }
+    @media print {
+      body { margin: 0; }
+      .contenedor { gap: 1mm; padding: 2mm; }
+    }
+  `;
+}
+
+// ============================
+// IMPRESIÓN DE ETIQUETAS
+// ============================
+function abrirModalImpresion(id) {
+  const producto = getProductos().find((p) => p.id === id);
+  if (!producto) return;
+
+  const cantidad = parseInt(prompt("¿Cuántas etiquetas deseas imprimir?", "1"));
+  if (!cantidad || cantidad < 1) return;
+
+  if (producto.tipo === "pantalla") {
+    imprimirEtiquetaPantalla(producto, cantidad);
+  } else if (producto.tipo === "carcasa") {
+    imprimirEtiquetaCarcasa(producto, cantidad);
+  } else if (producto.tipo === "protector") {
+    imprimirEtiquetaProtector(producto, cantidad);
+  } else if (producto.tipo === "accesorio") {
+    imprimirEtiquetaAccesorio(producto, cantidad);
+  }
+}
+
+function imprimirEtiquetaPantalla(producto, cantidad) {
+  const codigo = producto.ean13 || "";
+  const partes = [
+    (producto.marca || "").toUpperCase(),
+    (producto.modelo || "").toUpperCase(),
+    producto.panel ? producto.panel.toUpperCase() : "",
+    producto.marco ? "C/M" : "",
+  ].filter(Boolean);
+  const lineaProducto = partes.join(" ");
+
+  const etiquetas = generarBloqueEtiquetas(
+    cantidad,
+    "PANTALLA COMPLETA",
+    lineaProducto,
+    codigo,
+  );
+  abrirVentanaImpresion(etiquetas, codigo, cantidad);
+}
+
+function imprimirEtiquetaCarcasa(producto, cantidad) {
+  const codigo = producto.ean13 || "";
+  const partes = [
+    (producto.marca || "").toUpperCase(),
+    (producto.modelo || "").toUpperCase(),
+    producto.color ? `— ${producto.color.toUpperCase()}` : "",
+  ].filter(Boolean);
+  const lineaProducto = partes.join(" ");
+
+  const etiquetas = generarBloqueEtiquetas(
+    cantidad,
+    "CARCASA",
+    lineaProducto,
+    codigo,
+  );
+  abrirVentanaImpresion(etiquetas, codigo, cantidad);
+}
+
+function imprimirEtiquetaProtector(producto, cantidad) {
+  const codigo = producto.ean13 || "";
+  const partes = [
+    (producto.marca || "").toUpperCase(),
+    (producto.modelo || "").toUpperCase(),
+    producto.subtipo ? `— ${producto.subtipo.toUpperCase()}` : "",
+  ].filter(Boolean);
+  const lineaProducto = partes.join(" ");
+
+  const etiquetas = generarBloqueEtiquetas(
+    cantidad,
+    "PROTECTOR",
+    lineaProducto,
+    codigo,
+  );
+  abrirVentanaImpresion(etiquetas, codigo, cantidad);
+}
+
+function imprimirEtiquetaAccesorio(producto, cantidad) {
+  const codigo = producto.ean13 || "";
+  const lineaProducto = (producto.nombre || "").toUpperCase();
+
+  const etiquetas = generarBloqueEtiquetas(
+    cantidad,
+    "ACCESORIO",
+    lineaProducto,
+    codigo,
+  );
+  abrirVentanaImpresion(etiquetas, codigo, cantidad);
+}
+
+function generarBloqueEtiquetas(cantidad, tipoLabel, lineaProducto, codigo) {
+  let etiquetas = "";
+  for (let i = 0; i < cantidad; i++) {
+    etiquetas += `
+      <div class="etiqueta">
+        <div class="linea empresa">DOSAYA.YOCELL</div>
+        <div class="linea tipo">${tipoLabel}</div>
+        <div class="linea qty">QTY: 1 PCS</div>
+        <div class="linea producto">${lineaProducto}</div>
+        <div class="barcode-wrap">
+          <svg class="barcode" id="barcode-${i}"></svg>
+        </div>
+        <div class="linea codigo">${codigo}</div>
+      </div>
+    `;
+  }
+  return etiquetas;
+}
+
+function abrirVentanaImpresion(etiquetas, codigo, cantidad) {
+  const win = window.open("", "_blank");
+  win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
+  <style>${etiquetaCSS()}</style>
+</head>
+<body>
+  <div class="contenedor">${etiquetas}</div>
+  <script>
+    window.onload = function () {
+      for (let i = 0; i < ${cantidad}; i++) {
+        JsBarcode("#barcode-" + i, "${codigo}", {
+          format: "EAN13",
+          width: 1.5,
+          height: 30,
+          displayValue: false,
+          margin: 0,
+        });
+      }
+      setTimeout(() => window.print(), 600);
+    };
+  <\/script>
+</body>
+</html>`);
+  win.document.close();
+}
 
 // ============================
 // STORAGE HELPERS
@@ -135,13 +298,11 @@ function nombreProducto(p) {
   return `${p.marca} ${p.modelo}`;
 }
 
-// Marca display para tabla
 function marcaDisplay(p) {
   if (p.tipo === "accesorio") return p.marca || "Universal";
   return p.marca || "—";
 }
 
-// Modelo display para tabla
 function modeloDisplay(p) {
   if (p.tipo === "accesorio") return p.nombre || "—";
   return p.modelo || "—";
@@ -328,7 +489,6 @@ function renderInventario() {
   const productos = getProductos();
   const query = document.getElementById("search-input").value.toLowerCase();
 
-  // Filtrar
   let filtrados = productos.filter((p) => {
     const nombre = nombreProducto(p).toLowerCase();
     const matchQuery =
@@ -346,7 +506,6 @@ function renderInventario() {
     return matchQuery && matchTipo && matchMarca;
   });
 
-  // Ordenar por tipo → marca → modelo
   filtrados.sort((a, b) => {
     const ordenA = ORDEN_TIPO[a.tipo] || 99;
     const ordenB = ORDEN_TIPO[b.tipo] || 99;
@@ -359,7 +518,6 @@ function renderInventario() {
       .localeCompare((b.modelo || "").toLowerCase());
   });
 
-  // Paginación
   totalPaginas = Math.max(
     1,
     Math.ceil(filtrados.length / PRODUCTOS_POR_PAGINA),
@@ -382,14 +540,16 @@ function renderInventario() {
       const pv = precioVenta(p).toFixed(2);
       const badgeClass = `badge-${p.tipo}`;
 
-      // Badge importación
       const badgeImportacion = p.importado
         ? '<span class="badge-importado">🌏 Importado</span>'
         : '<span class="badge-local">🏪 Local</span>';
 
-      // Detalle según tipo
       let detalle = "—";
-      if (p.tipo === "pantalla") detalle = p.panel || "Estándar";
+      if (p.tipo === "pantalla") {
+        const panelInfo = p.panel || "Estándar";
+        const marcoInfo = p.marco ? " · C/M" : "";
+        detalle = panelInfo + marcoInfo;
+      }
       if (p.tipo === "carcasa") detalle = p.color || "—";
       if (p.tipo === "protector") detalle = p.subtipo || "—";
       if (p.tipo === "accesorio") detalle = p.subtipo || "—";
@@ -421,11 +581,9 @@ function renderInventario() {
       tbody.appendChild(tr);
     });
 
-    // Renderizar paginación
     renderPaginacion(filtrados.length);
   }
 
-  // Alertas stock bajo
   const bajos = productos.filter((p) => p.stock <= 3);
   const alertas = document.getElementById("alertas-stock");
   if (bajos.length > 0) {
@@ -457,7 +615,6 @@ function renderPaginacion(total) {
   const numeros = document.getElementById("pag-numeros");
   numeros.innerHTML = "";
 
-  // Mostrar máximo 5 páginas
   let inicio = Math.max(1, paginaActual - 2);
   let fin = Math.min(totalPaginas, inicio + 4);
   if (fin - inicio < 4) inicio = Math.max(1, fin - 4);
@@ -485,6 +642,7 @@ function irPagina(num) {
 function onTipoChange() {
   const tipo = document.getElementById("prod-tipo").value;
   const grupoPanel = document.getElementById("grupo-panel");
+  const grupoMarco = document.getElementById("grupo-marco");
   const grupoSubtipo = document.getElementById("grupo-subtipo");
   const grupoMarca = document.getElementById("grupo-marca");
   const grupoModelo = document.getElementById("grupo-modelo");
@@ -494,8 +652,8 @@ function onTipoChange() {
   const subtipoSelect = document.getElementById("prod-subtipo");
   const marcaInput = document.getElementById("prod-marca");
 
-  // Ocultar todo
   grupoPanel.style.display = "none";
+  grupoMarco.style.display = "none";
   grupoSubtipo.style.display = "none";
   grupoMarca.style.display = "none";
   grupoModelo.style.display = "none";
@@ -505,6 +663,7 @@ function onTipoChange() {
 
   if (tipo === "pantalla") {
     grupoPanel.style.display = "block";
+    grupoMarco.style.display = "block";
     grupoMarca.style.display = "block";
     grupoModelo.style.display = "block";
     marcaInput.placeholder = "Samsung, iPhone...";
@@ -568,6 +727,7 @@ function abrirModalProducto(id = null) {
   );
   document.getElementById("prod-tipo").value = "pantalla";
   document.getElementById("prod-importado").checked = false;
+  document.getElementById("prod-marco").checked = false;
   document.getElementById("grupo-nac").style.display = "none";
   document.getElementById("precio-venta-display").textContent = "S/ 0.00";
   onTipoChange();
@@ -596,6 +756,7 @@ function abrirModalProducto(id = null) {
       document.getElementById("prod-marca").value = producto.marca || "";
       document.getElementById("prod-modelo").value = producto.modelo || "";
       document.getElementById("prod-panel").value = producto.panel || "";
+      document.getElementById("prod-marco").checked = producto.marco || false;
     } else if (producto.tipo === "carcasa") {
       document.getElementById("prod-marca").value = producto.marca || "";
       document.getElementById("prod-modelo").value = producto.modelo || "";
@@ -644,12 +805,14 @@ function guardarProducto() {
     color = "",
     subtipo = "",
     nombre = "",
-    panel = "";
+    panel = "",
+    marco = false;
 
   if (tipo === "pantalla") {
     marca = document.getElementById("prod-marca").value.trim();
     modelo = document.getElementById("prod-modelo").value.trim();
     panel = document.getElementById("prod-panel").value.trim();
+    marco = document.getElementById("prod-marco").checked;
     if (!marca || !modelo) {
       showToast("Marca y modelo son obligatorios", "error");
       return;
@@ -689,6 +852,7 @@ function guardarProducto() {
     subtipo,
     nombre,
     panel,
+    marco,
     stock,
     costo,
     nac,
@@ -948,6 +1112,7 @@ function exportarExcel() {
     "Modelo",
     "Tipo",
     "Tipo de Panel",
+    "Con Marco",
     "Subtipo",
     "Color",
     "Stock",
@@ -964,6 +1129,7 @@ function exportarExcel() {
       modeloDisplay(p),
       p.tipo,
       p.panel || "",
+      p.tipo === "pantalla" ? (p.marco ? "C/M" : "S/M") : "",
       p.subtipo || "",
       p.color || "",
       p.stock,
