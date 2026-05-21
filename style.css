@@ -276,7 +276,7 @@ button {
      ============================ */
 .main-content {
   padding: 1.5rem;
-  max-width: 1100px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 .tab-content {
@@ -439,7 +439,9 @@ button {
   color: var(--warn);
   margin-bottom: 1rem;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
 }
 .alertas-stock:hover {
   background: #faecc4;
@@ -509,6 +511,47 @@ button {
 }
 .tabla tr:hover td {
   background: var(--bg);
+}
+
+/* Tabla inventario: más ancha, centrada, columnas con min-width por clase */
+#tab-inventario .tabla-inventario {
+  min-width: 1280px;
+  table-layout: auto;
+}
+#tab-inventario .tabla-inventario th,
+#tab-inventario .tabla-inventario td {
+  text-align: center;
+  padding: 0.85rem 1.3rem;
+}
+#tab-inventario .tabla-inventario .col-codigo {
+  min-width: 8.5rem;
+}
+#tab-inventario .tabla-inventario .col-importacion {
+  min-width: 6.5rem;
+}
+#tab-inventario .tabla-inventario .col-marca {
+  min-width: 5rem;
+}
+#tab-inventario .tabla-inventario .col-modelo {
+  min-width: 9rem;
+}
+#tab-inventario .tabla-inventario .col-tipo {
+  min-width: 5.5rem;
+}
+#tab-inventario .tabla-inventario .col-detalle {
+  min-width: 8rem;
+}
+#tab-inventario .tabla-inventario .col-stock {
+  min-width: 3.5rem;
+}
+#tab-inventario .tabla-inventario .col-costo,
+#tab-inventario .tabla-inventario .col-ganancia,
+#tab-inventario .tabla-inventario .col-venta {
+  min-width: 5rem;
+}
+#tab-inventario .tabla-inventario .col-acciones {
+  min-width: 6rem;
+  white-space: nowrap;
 }
 
 .badge-tipo {
@@ -912,6 +955,10 @@ button {
   .tabla td {
     padding: 0.6rem 0.75rem;
   }
+  #tab-inventario .tabla-inventario th,
+  #tab-inventario .tabla-inventario td {
+    padding: 0.65rem 1rem;
+  }
 }
 
 /* ============================
@@ -1031,5 +1078,6 @@ button {
   font-size: 0.72rem;
   color: var(--text2);
   font-family: monospace;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
 }

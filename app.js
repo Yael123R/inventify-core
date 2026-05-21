@@ -572,8 +572,7 @@ function renderInventario() {
     const matchTipo = !filtroActivo.tipo || p.tipo === filtroActivo.tipo;
     const matchMarca =
       !filtroActivo.marca || marcaDisplay(p) === filtroActivo.marca;
-    const matchStockBajo =
-      !filtroActivo.stockBajo || p.stock <= STOCK_BAJO_MIN;
+    const matchStockBajo = !filtroActivo.stockBajo || p.stock <= STOCK_BAJO_MIN;
     return matchQuery && matchTipo && matchMarca && matchStockBajo;
   });
 
@@ -607,8 +606,7 @@ function renderInventario() {
   } else {
     emptyState.classList.add("hidden");
     paginados.forEach((p) => {
-      const stockClass =
-        p.stock <= STOCK_BAJO_MIN ? "stock-low" : "stock-ok";
+      const stockClass = p.stock <= STOCK_BAJO_MIN ? "stock-low" : "stock-ok";
       const pv = precioVenta(p).toFixed(2);
       const badgeClass = `badge-${p.tipo}`;
 
@@ -628,17 +626,17 @@ function renderInventario() {
 
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td><code class="ean-code">${p.ean13 || "—"}</code></td>
-        <td>${badgeImportacion}</td>
-        <td>${marcaDisplay(p)}</td>
-        <td>${modeloDisplay(p)}</td>
-        <td><span class="badge-tipo ${badgeClass}">${p.tipo}</span></td>
-        <td>${detalle}</td>
-        <td><span class="stock-num ${stockClass}">${p.stock}</span></td>
-        ${rolActual === "admin" ? `<td>S/ ${Number(p.costo).toFixed(2)}</td>` : ""}
-        ${rolActual === "admin" ? `<td>S/ ${Number(p.ganancia).toFixed(2)}</td>` : ""}
-        <td><strong>S/ ${pv}</strong></td>
-        <td>
+        <td class="col-codigo"><code class="ean-code">${p.ean13 || "—"}</code></td>
+        <td class="col-importacion">${badgeImportacion}</td>
+        <td class="col-marca">${marcaDisplay(p)}</td>
+        <td class="col-modelo">${modeloDisplay(p)}</td>
+        <td class="col-tipo"><span class="badge-tipo ${badgeClass}">${p.tipo}</span></td>
+        <td class="col-detalle">${detalle}</td>
+        <td class="col-stock"><span class="stock-num ${stockClass}">${p.stock}</span></td>
+        ${rolActual === "admin" ? `<td class="col-costo">S/ ${Number(p.costo).toFixed(2)}</td>` : ""}
+        ${rolActual === "admin" ? `<td class="col-ganancia">S/ ${Number(p.ganancia).toFixed(2)}</td>` : ""}
+        <td class="col-venta"><strong>S/ ${pv}</strong></td>
+        <td class="col-acciones">
         ${
           rolActual === "admin"
             ? `
@@ -939,7 +937,10 @@ function guardarProducto() {
   } else {
     const ean13 = generarEAN13Unico(productos);
     if (!ean13) {
-      showToast("No se pudo generar un código único. Intenta de nuevo.", "error");
+      showToast(
+        "No se pudo generar un código único. Intenta de nuevo.",
+        "error",
+      );
       return;
     }
     productos.push({ id: generarId(), ean13, ...productoData });
