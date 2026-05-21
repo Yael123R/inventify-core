@@ -142,6 +142,14 @@
               >
                 <option value="">Marca</option>
               </select>
+              <button
+                type="button"
+                id="btn-filtro-stock"
+                class="btn-filtro-stock"
+                onclick="toggleFiltroStockBajo()"
+              >
+                ⚠️ Bajo stock
+              </button>
               <button class="btn-primary" onclick="abrirModalProducto()">
                 + Producto
               </button>
@@ -149,7 +157,12 @@
           </div>
 
           <div id="filtros-activos" class="filtros-activos hidden"></div>
-          <div id="alertas-stock" class="alertas-stock hidden"></div>
+          <div
+            id="alertas-stock"
+            class="alertas-stock hidden"
+            onclick="activarFiltroStockBajo()"
+            title="Clic para ver solo productos con stock bajo"
+          ></div>
 
           <div class="table-wrap">
             <table class="tabla">
@@ -292,7 +305,7 @@
           </div>
 
           <h3 class="section-title" style="margin-top: 1.5rem">
-            Productos con stock bajo (≤ 3 unidades)
+            Productos con stock bajo
           </h3>
           <div id="rep-bajo-lista" class="table-wrap">
             <table class="tabla">

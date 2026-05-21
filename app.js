@@ -8,8 +8,10 @@ let productoSeleccionadoMovimiento = null;
 let paginaActual = 1;
 let totalPaginas = 1;
 const PRODUCTOS_POR_PAGINA = 15;
+const STOCK_BAJO_MIN = 3;
+const EAN13_MAX_INTENTOS = 100;
 const ORDEN_TIPO = { pantalla: 1, carcasa: 2, protector: 3, accesorio: 4 };
-let filtroActivo = { tipo: "", marca: "" };
+let filtroActivo = { tipo: "", marca: "", stockBajo: false };
 
 // ============================
 // CÓDIGO DE BARRAS
@@ -22,6 +24,38 @@ function generarEAN13() {
     suma += parseInt(codigo[i]) * (i % 2 === 0 ? 1 : 3);
   const verificador = (10 - (suma % 10)) % 10;
   return codigo + verificador;
+}
+
+function codigosEAN13Existentes(productos) {
+  return new Set(productos.map((p) => p.ean13).filter(Boolean));
+}
+
+function generarEAN13Unico(productos) {
+  const usados = codigosEAN13Existentes(productos);
+  for (let i = 0; i < EAN13_MAX_INTENTOS; i++) {
+    const codigo = generarEAN13();
+    if (!usados.has(codigo)) return codigo;
+  }
+  return null;
+}
+
+function migrarProductosSinEAN() {
+  const productos = getProductos();
+  const usados = codigosEAN13Existentes(productos);
+  let cambio = false;
+  for (const p of productos) {
+    if (p.ean13) continue;
+    for (let i = 0; i < EAN13_MAX_INTENTOS; i++) {
+      const codigo = generarEAN13();
+      if (!usados.has(codigo)) {
+        p.ean13 = codigo;
+        usados.add(codigo);
+        cambio = true;
+        break;
+      }
+    }
+  }
+  if (cambio) setProductos(productos);
 }
 
 const SUBTIPOS = {
@@ -327,6 +361,7 @@ function selectRole(role) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  migrarProductosSinEAN();
   actualizarDropdownMarca();
   const pinInputs = document.querySelectorAll(".pin-input");
   pinInputs.forEach((input, i) => {
@@ -381,6 +416,8 @@ function iniciarSesion(rol) {
 function logout() {
   rolActual = null;
   roleSeleccionado = "trabajador";
+  filtroActivo = { tipo: "", marca: "", stockBajo: false };
+  document.getElementById("btn-filtro-stock")?.classList.remove("active");
   selectRole("trabajador");
   document.getElementById("screen-app").classList.remove("active");
   document.getElementById("screen-login").classList.add("active");
@@ -430,13 +467,19 @@ function actualizarDropdownMarca() {
 
 function renderChips() {
   const container = document.getElementById("filtros-activos");
-  if (!filtroActivo.tipo && !filtroActivo.marca) {
+  if (!filtroActivo.tipo && !filtroActivo.marca && !filtroActivo.stockBajo) {
     container.classList.add("hidden");
     container.innerHTML = "";
     return;
   }
   container.classList.remove("hidden");
   container.innerHTML = "";
+  if (filtroActivo.stockBajo) {
+    const chip = document.createElement("span");
+    chip.className = "filtro-chip";
+    chip.innerHTML = `⚠️ Bajo stock (≤ ${STOCK_BAJO_MIN}) <button onclick="quitarFiltro('stockBajo')" class="chip-x">✕</button>`;
+    container.appendChild(chip);
+  }
   if (filtroActivo.tipo) {
     const chip = document.createElement("span");
     chip.className = "filtro-chip";
@@ -449,6 +492,27 @@ function renderChips() {
     chip.innerHTML = `🏷️ ${filtroActivo.marca} <button onclick="quitarFiltro('marca')" class="chip-x">✕</button>`;
     container.appendChild(chip);
   }
+}
+
+function toggleFiltroStockBajo() {
+  filtroActivo.stockBajo = !filtroActivo.stockBajo;
+  document
+    .getElementById("btn-filtro-stock")
+    ?.classList.toggle("active", filtroActivo.stockBajo);
+  renderChips();
+  paginaActual = 1;
+  renderInventario();
+}
+
+function activarFiltroStockBajo() {
+  switchTab("inventario");
+  if (!filtroActivo.stockBajo) {
+    filtroActivo.stockBajo = true;
+    document.getElementById("btn-filtro-stock")?.classList.add("active");
+    renderChips();
+  }
+  paginaActual = 1;
+  renderInventario();
 }
 
 function onFiltroTipoChange() {
@@ -471,11 +535,16 @@ function onFiltroMarcaChange() {
 }
 
 function quitarFiltro(campo) {
-  filtroActivo[campo] = "";
-  if (campo === "tipo") {
-    actualizarDropdownMarca();
-    const marcas = [...new Set(getProductos().map((p) => marcaDisplay(p)))];
-    if (!marcas.includes(filtroActivo.marca)) filtroActivo.marca = "";
+  if (campo === "stockBajo") {
+    filtroActivo.stockBajo = false;
+    document.getElementById("btn-filtro-stock")?.classList.remove("active");
+  } else {
+    filtroActivo[campo] = "";
+    if (campo === "tipo") {
+      actualizarDropdownMarca();
+      const marcas = [...new Set(getProductos().map((p) => marcaDisplay(p)))];
+      if (!marcas.includes(filtroActivo.marca)) filtroActivo.marca = "";
+    }
   }
   renderChips();
   paginaActual = 1;
@@ -503,7 +572,9 @@ function renderInventario() {
     const matchTipo = !filtroActivo.tipo || p.tipo === filtroActivo.tipo;
     const matchMarca =
       !filtroActivo.marca || marcaDisplay(p) === filtroActivo.marca;
-    return matchQuery && matchTipo && matchMarca;
+    const matchStockBajo =
+      !filtroActivo.stockBajo || p.stock <= STOCK_BAJO_MIN;
+    return matchQuery && matchTipo && matchMarca && matchStockBajo;
   });
 
   filtrados.sort((a, b) => {
@@ -536,7 +607,8 @@ function renderInventario() {
   } else {
     emptyState.classList.add("hidden");
     paginados.forEach((p) => {
-      const stockClass = p.stock <= 3 ? "stock-low" : "stock-ok";
+      const stockClass =
+        p.stock <= STOCK_BAJO_MIN ? "stock-low" : "stock-ok";
       const pv = precioVenta(p).toFixed(2);
       const badgeClass = `badge-${p.tipo}`;
 
@@ -584,11 +656,11 @@ function renderInventario() {
     renderPaginacion(filtrados.length);
   }
 
-  const bajos = productos.filter((p) => p.stock <= 3);
+  const bajos = productos.filter((p) => p.stock <= STOCK_BAJO_MIN);
   const alertas = document.getElementById("alertas-stock");
   if (bajos.length > 0) {
     alertas.classList.remove("hidden");
-    alertas.innerHTML = `⚠️ <strong>${bajos.length} producto(s) con stock bajo:</strong> ${bajos.map((p) => `${marcaDisplay(p)} ${modeloDisplay(p)} (${p.stock} ud.)`).join(", ")}`;
+    alertas.innerHTML = `⚠️ <strong>${bajos.length} producto(s) con stock bajo (≤ ${STOCK_BAJO_MIN}):</strong> ${bajos.map((p) => `${marcaDisplay(p)} ${modeloDisplay(p)} (${p.stock} ud.)`).join(", ")} <span class="alertas-hint">— Clic para filtrar</span>`;
   } else {
     alertas.classList.add("hidden");
   }
@@ -865,7 +937,12 @@ function guardarProducto() {
     if (idx !== -1) productos[idx] = { ...productos[idx], ...productoData };
     showToast("Producto actualizado ✓", "success");
   } else {
-    productos.push({ id: generarId(), ean13: generarEAN13(), ...productoData });
+    const ean13 = generarEAN13Unico(productos);
+    if (!ean13) {
+      showToast("No se pudo generar un código único. Intenta de nuevo.", "error");
+      return;
+    }
+    productos.push({ id: generarId(), ean13, ...productoData });
     showToast("Producto agregado ✓", "success");
   }
 
@@ -1066,7 +1143,7 @@ function renderMovimientos() {
 function renderReportes() {
   const productos = getProductos();
   const total = productos.length;
-  const bajos = productos.filter((p) => p.stock <= 3).length;
+  const bajos = productos.filter((p) => p.stock <= STOCK_BAJO_MIN).length;
   const valorInventario = productos.reduce(
     (a, p) => a + (Number(p.costo) + Number(p.nac || 0)) * p.stock,
     0,
@@ -1086,7 +1163,7 @@ function renderReportes() {
   const tbody = document.getElementById("rep-bajo-body");
   tbody.innerHTML = "";
   productos
-    .filter((p) => p.stock <= 3)
+    .filter((p) => p.stock <= STOCK_BAJO_MIN)
     .forEach((p) => {
       const pv = precioVenta(p).toFixed(2);
       const tr = document.createElement("tr");
